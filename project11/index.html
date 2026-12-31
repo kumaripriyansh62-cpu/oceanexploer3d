@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OCEAN EXPLORER 3D</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- Three.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <!-- 3D WebGL Canvas Container -->
+  <div id="game-container"></div>
+
+  <!-- Underwater Screen Overlay (Vignette & Depth Tint) -->
+  <div id="depth-overlay"></div>
+
+  <!-- Main Menu -->
+  <div id="main-menu" class="overlay-screen active">
+    <div class="menu-card">
+      <div class="logo-badge">DEEP SEA ADVENTURE</div>
+      <h1>OCEAN EXPLORER <span>3D</span></h1>
+      <p class="subtitle">
+        Explore coral reefs, sunken ships, mysterious caves, and swim alongside whales, dolphins, and sharks.
+      </p>
+      <div class="menu-actions">
+        <button id="btn-start" class="btn-primary">START GAME</button>
+        <button id="btn-controls" class="btn-secondary">CONTROLS</button>
+      </div>
+      <div id="controls-panel" class="controls-panel hidden">
+        <div class="ctrl-grid">
+          <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Swim</div>
+          <div><kbd>SPACE</kbd> Swim Up</div>
+          <div><kbd>CTRL</kbd> Swim Down</div>
+          <div><kbd>SHIFT</kbd> Boost Speed</div>
+          <div><kbd>MOUSE</kbd> Look Around</div>
+          <div><kbd>E</kbd> Collect / Interact</div>
+          <div><kbd>I</kbd> Toggle Inventory</div>
+          <div><kbd>ESC</kbd> Pause Menu</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Menu -->
+  <div id="pause-menu" class="overlay-screen">
+    <div class="menu-card compact">
+      <h2>PAUSED</h2>
+      <p class="subtitle">Take a breath, explorer.</p>
+      <div class="menu-actions">
+        <button id="btn-resume" class="btn-primary">RESUME</button>
+        <button id="btn-restart" class="btn-secondary">RESTART</button>
+        <button id="btn-toggle-audio" class="btn-secondary">SOUND: ON</button>
+        <button id="btn-main-menu" class="btn-secondary">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Screen -->
+  <div id="gameover-menu" class="overlay-screen">
+    <div class="menu-card compact">
+      <h2 id="gameover-title">OUT OF OXYGEN</h2>
+      <p id="gameover-msg" class="subtitle">The deep sea claimed another diver.</p>
+      <div class="stats-summary">
+        <div>Treasures: <span id="go-treasures">0</span></div>
+        <div>Zones Found: <span id="go-zones">0/4</span></div>
+        <div>Missions: <span id="go-missions">0/4</span></div>
+      </div>
+      <div class="menu-actions">
+        <button id="btn-retry" class="btn-primary">DIVE AGAIN</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Game HUD -->
+  <div id="hud" class="hidden">
+    <!-- Top Center: Compass & Zone Name -->
+    <div id="compass-container">
+      <div id="compass-strip">
+        <span class="dir">N</span><span class="tick"></span>
+        <span class="dir">NE</span><span class="tick"></span>
+        <span class="dir">E</span><span class="tick"></span>
+        <span class="dir">SE</span><span class="tick"></span>
+        <span class="dir">S</span><span class="tick"></span>
+        <span class="dir">SW</span><span class="tick"></span>
+        <span class="dir">W</span><span class="tick"></span>
+        <span class="dir">NW</span><span class="tick"></span>
+        <span class="dir">N</span>
+      </div>
+      <div id="compass-marker"></div>
+      <div id="zone-banner">CORAL REEF</div>
+    </div>
+
+    <!-- Top Left: Health, Oxygen, Depth & Treasure -->
+    <div id="vitals-panel" class="hud-panel">
+      <div class="bar-row">
+        <span class="bar-label">HP</span>
+        <div class="bar-track"><div id="health-bar" class="bar-fill health"></div></div>
+        <span id="health-val" class="bar-num">100</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">O₂</span>
+        <div class="bar-track"><div id="oxygen-bar" class="bar-fill oxygen"></div></div>
+        <span id="oxygen-val" class="bar-num">100</span>
+      </div>
+      <div class="quick-stats">
+        <div class="stat-pill">DEPTH: <strong id="depth-val">12m</strong></div>
+        <div class="stat-pill">TREASURE: <strong id="treasure-val">0</strong></div>
+      </div>
+    </div>
+
+    <!-- Top Right: Mini-Map -->
+    <div id="minimap-panel" class="hud-panel">
+      <canvas id="minimap-canvas" width="160" height="160"></canvas>
+      <div class="minimap-label">RADAR</div>
+    </div>
+
+    <!-- Bottom Left: Mission Tracker -->
+    <div id="mission-panel" class="hud-panel">
+      <div class="panel-title">MISSIONS</div>
+      <ul id="mission-list"></ul>
+    </div>
+
+    <!-- Center Screen: Interact Prompt & Notification -->
+    <div id="interact-prompt" class="hidden">Press <kbd>E</kbd> to <span id="interact-text">Collect</span></div>
+    <div id="toast-notification" class="hidden"></div>
+
+    <!-- Bottom Right: Quick Buttons -->
+    <div id="hud-buttons">
+      <button id="btn-inventory" class="hud-btn">INVENTORY (<kbd>I</kbd>)</button>
+      <button id="btn-pause" class="hud-btn">PAUSE (<kbd>ESC</kbd>)</button>
+    </div>
+
+    <!-- Inventory Drawer -->
+    <div id="inventory-panel" class="hud-panel hidden">
+      <div class="panel-header">
+        <span class="panel-title">DIVER INVENTORY</span>
+        <button id="btn-close-inv" class="close-btn">✕</button>
+      </div>
+      <div id="inventory-grid"></div>
+      <div class="inv-tip">Refill O₂ by swimming near the surface or grabbing Air Bubbles!</div>
+    </div>
+
+    <!-- Crosshair Dot -->
+    <div id="crosshair"></div>
+    <div id="pointer-hint">Click screen to lock mouse look</div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
